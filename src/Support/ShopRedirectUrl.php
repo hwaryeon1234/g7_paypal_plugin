@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Plugins\G7plus\Paypal\Support;
 
-use App\Support\SiteUrl;
+use App\Support\ScreenUrl;
 use Modules\Sirsoft\Ecommerce\Support\ShopPathResolver;
 
 /**
@@ -12,7 +12,9 @@ use Modules\Sirsoft\Ecommerce\Support\ShopPathResolver;
  *
  * 상점 주소는 운영자 설정(`basic_info.route_path`)이라 `/shop` 리터럴을 쓰면 주소를 바꾼 상점에서
  * 존재하지 않는 화면으로 떨어진다. 기본값에 `{shopBase}` 자리표시자를 두고 이동 직전에 쇼핑몰 모듈의
- * 해석기로 바꾼다. 최종 주소는 요청 Host 가 아니라 사이트 주소(`SiteUrl`)로 절대화한다.
+ * 해석기로 바꾼다. 최종 주소는 요청 Host 가 아니라 「사용자 화면 URL」(비우면 사이트 주소, `ScreenUrl`)로
+ * 절대화한다 — 결제 뒤 사람이 돌아가는 화면이기 때문이다. PayPal 이 서버로 돌려보내는 복귀·취소·웹훅 주소는
+ * 그대로 사이트 주소(`SiteUrl`)다.
  */
 final class ShopRedirectUrl
 {
@@ -46,7 +48,7 @@ final class ShopRedirectUrl
     {
         $template = self::setting('redirect_success_url') ?? self::DEFAULT_SUCCESS_URL;
 
-        return SiteUrl::absolute(self::resolve($template, ['{orderId}' => rawurlencode($orderNumber)]));
+        return ScreenUrl::toAbsolute(self::resolve($template, ['{orderId}' => rawurlencode($orderNumber)]));
     }
 
     /**
@@ -58,7 +60,7 @@ final class ShopRedirectUrl
     public static function fail(array $query = []): string
     {
         $template = self::setting('redirect_fail_url') ?? self::DEFAULT_FAIL_URL;
-        $base = SiteUrl::absolute(self::resolve($template));
+        $base = ScreenUrl::toAbsolute(self::resolve($template));
         $query = array_filter($query, static fn ($v) => $v !== null && $v !== '');
 
         if ($query === []) {

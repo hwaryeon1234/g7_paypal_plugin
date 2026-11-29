@@ -1,7 +1,7 @@
 {
     "name": "plugins/g7plus-paypal",
     "description": "PayPal checkout plugin for Gnuboard7 (sirsoft-ecommerce)",
-    "version": "2.3.1",
+    "version": "2.4.0",
     "type": "library",
     "license": "MIT",
     "authors": [

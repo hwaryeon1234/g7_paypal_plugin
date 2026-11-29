@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Plugins\G7plus\Paypal\Controllers;
 
-use App\Support\SiteUrl;
+use App\Support\ScreenUrl;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Log;
@@ -117,7 +117,7 @@ class PaymentCallbackController
             $payment = $this->claimPaymentRepository->findByPaymentNumber($orderNumber);
 
             if ($payment) {
-                return redirect(SiteUrl::absolute(ClaimPaymentRedirect::cancelled($payment)));
+                return redirect(ScreenUrl::toAbsolute(ClaimPaymentRedirect::cancelled($payment)));
             }
         }
 
@@ -156,7 +156,7 @@ class PaymentCallbackController
         } catch (LockTimeoutException) {
             $latest = $this->claimPaymentRepository->findByPaymentNumber($paymentNumber) ?? $payment;
 
-            return redirect(SiteUrl::absolute($latest->isPaid()
+            return redirect(ScreenUrl::toAbsolute($latest->isPaid()
                 ? ClaimPaymentRedirect::success($latest)
                 : ClaimPaymentRedirect::fail($latest, 'callback_locked')));
         } finally {

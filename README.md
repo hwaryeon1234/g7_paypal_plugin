@@ -5,7 +5,7 @@
 
 <!-- @generated:badges START — ext:docgen 이 갱신. 이 블록 안은 직접 수정하지 않는다 -->
 <p align="center">
-  <img src="https://img.shields.io/badge/version-2.4.0-0066FF?style=flat-square" alt="version 2.4.0">
+  <img src="https://img.shields.io/badge/version-2.5.0-0066FF?style=flat-square" alt="version 2.5.0">
   <img src="https://img.shields.io/badge/type-%ED%94%8C%EB%9F%AC%EA%B7%B8%EC%9D%B8-555555?style=flat-square" alt="type 플러그인">
   <img src="https://img.shields.io/badge/%EA%B7%B8%EB%88%84%EB%B3%B4%EB%93%9C7-%3E%3D7.2.0-1F883D?style=flat-square" alt="그누보드7 &gt;=7.2.0">
   <img src="https://img.shields.io/badge/license-MIT-8250DF?style=flat-square" alt="license MIT">
@@ -31,6 +31,7 @@
 
 PayPal 은 원화(KRW)를 지원하지 않으므로 **원화 주문에는 PayPal 이 노출되지 않습니다.**
 교환·반품 배송비 같은 클레임 추가결제도 PayPal 로 받고 돌려줄 수 있습니다(이커머스 클레임 정책의 추가결제 수단에 `paypal` 을 넣으면 됩니다).
+이커머스 1.5.0 이상이면 개인결제(결제 링크)도 PayPal 로 받을 수 있습니다(쇼핑몰 설정 > 개인결제 탭의 결제수단에 PayPal 추가). 개인결제는 쇼핑몰 기본 통화로 청구되므로 기본 통화가 원화인 쇼핑몰에는 나오지 않습니다.
 <!-- @intent END -->
 
 ## 주요 기능
@@ -46,6 +47,7 @@ PayPal 은 원화(KRW)를 지원하지 않으므로 **원화 주문에는 PayPal
 | 환불 | 관리자 주문 취소·반품 시 PayPal 자동 환불, 부분환불(180일 이내) |
 | 판매자 보호 | 해외 배송지를 PayPal 에 함께 전달(PayPal 이 주소를 거절하면 배송지 없이 재시도) |
 | 클레임 추가결제 | 교환·반품 배송비 등 추가결제를 PayPal 로 받고, 신청 철회·차액 정산 시 PayPal 로 환급 |
+| 개인결제 | 결제 링크(이커머스 1.5.0 이상)로 보낸 금액을 PayPal 로 받고 환불(부분환불 포함). 쇼핑몰 기본 통화가 원화면 PayPal 이 나오지 않음 |
 | 연결 테스트 | 설정 화면에서 API 키 인증·웹훅 등록 주소·구독 이벤트를 버튼 하나로 점검 |
 | 관리 | 주문 상세 PayPal 패널(캡처 ID·수수료·정산 예정액·판매자 보호·구매자·환불/차지백 기록·PayPal 거래 바로가기), 체크아웃 오류 안내창 |
 <!-- @intent END -->

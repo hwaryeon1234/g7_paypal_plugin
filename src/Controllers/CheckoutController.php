@@ -18,6 +18,7 @@ use Plugins\G7plus\Paypal\Exceptions\PaypalCheckoutException;
 use Plugins\G7plus\Paypal\Http\Requests\CreateCheckoutRequest;
 use Plugins\G7plus\Paypal\Services\PaypalCheckoutService;
 use Plugins\G7plus\Paypal\Services\PaypalClaimPaymentService;
+use Plugins\G7plus\Paypal\Services\PaypalPersonalPaymentService;
 
 /**
  * PayPal 결제 시작 API.
@@ -67,6 +68,11 @@ class CheckoutController
             return $this->storeClaimPayment($request, $orderId);
         }
 
+        // 개인결제(PP 채번)도 주문이 아니다 — 결제 링크 토큰으로 권한을 확인한다.
+        if (PaypalPersonalPaymentService::handles($orderId)) {
+            return $this->storePersonalPayment($orderId, (string) $request->validated('linkToken'));
+        }
+
         $order = $this->orderService->findByOrderNumber($orderId);
 
         // 주문이 없는 것과 남의 주문인 것을 구분하지 않는다 — 주문번호 존재 여부를 알려 주지 않기 위해서다.
@@ -83,6 +89,36 @@ class CheckoutController
         } catch (PaypalApiException $e) {
             Log::error('PayPal: checkout creation failed', [
                 'order_number' => $orderId,
+                'code' => $e->publicCode(),
+                'debug_id' => $e->getDebugId(),
+            ]);
+
+            return ResponseHelper::pluginError('g7plus-paypal', 'messages.errors.create_failed', 502, [
+                'code' => $e->publicCode(),
+            ]);
+        }
+
+        return ResponseHelper::pluginSuccess('g7plus-paypal', 'messages.checkout_created', $result);
+    }
+
+    /**
+     * 개인결제 건의 PayPal 주문을 만듭니다.
+     *
+     * @param  string  $paymentNumber  개인결제 번호 (PP…)
+     * @param  string  $linkToken  결제 링크 토큰
+     * @return JsonResponse {approve_url, paypal_order_id}
+     */
+    private function storePersonalPayment(string $paymentNumber, string $linkToken): JsonResponse
+    {
+        try {
+            $result = app(PaypalPersonalPaymentService::class)->createCheckout($paymentNumber, $linkToken);
+        } catch (PaypalCheckoutException $e) {
+            return ResponseHelper::pluginError('g7plus-paypal', 'messages.errors.'.$e->errorCode, $e->httpStatus, [
+                'code' => $e->errorCode,
+            ]);
+        } catch (PaypalApiException $e) {
+            Log::error('PayPal: personal payment checkout creation failed', [
+                'payment_number' => $paymentNumber,
                 'code' => $e->publicCode(),
                 'debug_id' => $e->getDebugId(),
             ]);

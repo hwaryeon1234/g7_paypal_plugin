@@ -33,6 +33,8 @@ class CreateCheckoutRequest extends FormRequest
     {
         return [
             'orderId' => ['required', 'string', 'max:40'],
+            // 개인결제(PP 번호)에서만 쓴다 — 결제 링크 토큰이 소유 증명이다.
+            'linkToken' => ['nullable', 'string', 'max:128'],
         ];
     }
 }

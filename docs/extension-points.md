@@ -33,12 +33,16 @@
 | `sirsoft-ecommerce.payment.refund` | filter | `PaymentRefundListener` | `processRefund` | 10 |
 | `sirsoft-ecommerce.payment.registered_pg_providers` | filter | `RegisterPgProviderListener` | `registerProvider` | 10 |
 | `sirsoft-ecommerce.payment.supports_partial_cancel` | filter | `PaymentRefundListener` | `supportsPartialCancel` | 10 |
+| `sirsoft-ecommerce.personal_payment.approve` | filter | `PersonalPaymentListener` | `approve` | 10 |
+| `sirsoft-ecommerce.personal_payment.refund` | filter | `PersonalPaymentListener` | `refund` | 10 |
+| `sirsoft-ecommerce.personal_payment.supports_partial_cancel` | filter | `PersonalPaymentListener` | `supportsPartialCancel` | 10 |
+| `sirsoft-ecommerce.personal_payment.void_approval` | filter | `PersonalPaymentListener` | `voidApproval` | 10 |
 | `sirsoft-ecommerce.settings.filter_available_payment_methods` | filter | `RegisterPaypalPaymentMethodListener` | `injectPaypalMethod` | 20 |
 | `sirsoft-gdpr.necessary_storage.filter_provided_keys` | filter | `ProvideNecessaryStorageKeysListener` | `provide` | 10 |
 <!-- @generated:hooks-subscribed END -->
 
 <!-- @intent START -->
-`filter_payment_methods_for_currency` 는 `sync: true` 입니다 — 주문 생성 검증(FormRequest)이 같은 판정을 쓰므로 큐로 빠지면 안 됩니다. `payment.refund` 리스너는 다른 PG 결제의 결과를 건드리지 않습니다(`handled` 계약).
+`filter_payment_methods_for_currency` 는 `sync: true` 입니다 — 주문 생성 검증(FormRequest)이 같은 판정을 쓰므로 큐로 빠지면 안 됩니다. `payment.refund` 리스너는 다른 PG 결제의 결과를 건드리지 않습니다(`handled` 계약). `personal_payment.*` 는 이커머스 1.5.0 부터 발화합니다 — 낮은 버전에서는 구독만 되고 실행되지 않습니다.
 <!-- @intent END -->
 
 ## 훅 리스너
@@ -48,6 +52,7 @@
 |---|---|---|---|---|
 | `ClaimPaymentListener` | 3개 | 명시 등록 | ✅ | `src/Listeners/ClaimPaymentListener.php` |
 | `PaymentRefundListener` | 2개 | 명시 등록 | ✅ | `src/Listeners/PaymentRefundListener.php` |
+| `PersonalPaymentListener` | 4개 | 명시 등록 | ✅ | `src/Listeners/PersonalPaymentListener.php` |
 | `ProvideNecessaryStorageKeysListener` | 1개 | 명시 등록 | ✅ | `src/Listeners/ProvideNecessaryStorageKeysListener.php` |
 | `RegisterPaypalPaymentMethodListener` | 1개 | 명시 등록 | ✅ | `src/Listeners/RegisterPaypalPaymentMethodListener.php` |
 | `RegisterPgProviderListener` | 2개 | 명시 등록 | ✅ | `src/Listeners/RegisterPgProviderListener.php` |

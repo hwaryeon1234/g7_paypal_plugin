@@ -52,6 +52,7 @@ _대표 에러 없음 (공개 조회). <!-- TODO: 도메인 특이 에러가 있
 
 **설명** PayPal 결제 시작. 요청 본문 `{"orderId": "주문번호"}` (필수, 최대 40자) — 금액은 받지 않는다.
 주문 소유자(회원 Bearer / 비회원 `X-Guest-Order-Token`)만 호출할 수 있고, 아니면 주문이 없는 것과 같은 404 를 준다.
+개인결제(PP 번호)는 `linkToken`(결제 링크 토큰, 최대 128자)을 함께 보낸다 — 로그인 대신 이 토큰이 권한이며, 없거나 틀리면 같은 404 다.
 성공 `data`: `{paypal_order_id, approve_url}` — 브라우저는 `approve_url`(PayPal 도메인 https) 로 이동한다.
 실패 `errors.code`: `currency_not_allowed`·`invalid_amount`·`order_not_payable`·`payment_method_mismatch`(422), `not_configured`(503), `create_failed`(502). IP+주문 기준 분당 10회 제한(429).
 

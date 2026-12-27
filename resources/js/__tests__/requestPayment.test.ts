@@ -96,6 +96,48 @@ describe('requestPaymentHandler', () => {
         expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull();
     });
 
+    const personalData = {
+        order_number: 'PP20261227-0001',
+        amount: 500,
+        payment_context: 'personal_payment',
+        close_report_url: '/modules/sirsoft-ecommerce/personal-payments/link-token_1234567890/window-closed',
+    };
+
+    it('sends the link token for personal payments and records no close report', async () => {
+        const post = vi.fn().mockResolvedValue({
+            success: true,
+            data: { approve_url: 'https://www.sandbox.paypal.com/checkoutnow?token=PP' },
+        });
+        installG7Core(post);
+
+        await requestPaymentHandler({ params: { pgPaymentData: personalData } });
+
+        expect(post).toHaveBeenCalledWith(CHECKOUT_PATH, { orderId: 'PP20261227-0001', linkToken: 'link-token_1234567890' });
+        expect(go).toHaveBeenCalledWith('https://www.sandbox.paypal.com/checkoutnow?token=PP');
+        expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull();
+    });
+
+    it.each([
+        ['personal payments', personalData],
+        ['claim additional payments', { order_number: 'CP-1', amount: 500, claim_payment_number: 'CP-1' }],
+    ])('throws the message instead of opening the checkout modal for %s', async (_name, data) => {
+        const post = vi.fn().mockRejectedValue({ response: { data: { message: 'Not payable.' } } });
+        const { open } = installG7Core(post);
+
+        await expect(requestPaymentHandler({ params: { pgPaymentData: data } })).rejects.toThrow('Not payable.');
+
+        expect(open).not.toHaveBeenCalled();
+        expect(go).not.toHaveBeenCalled();
+    });
+
+    it('throws for an untrusted address outside checkout', async () => {
+        const post = vi.fn().mockResolvedValue({ success: true, data: { approve_url: 'https://evil.example/pay' } });
+        installG7Core(post);
+
+        await expect(requestPaymentHandler({ params: { pgPaymentData: personalData } })).rejects.toThrow();
+        expect(go).not.toHaveBeenCalled();
+    });
+
     it('sends the guest order token for guest orders', async () => {
         const post = vi.fn().mockResolvedValue({
             success: true,

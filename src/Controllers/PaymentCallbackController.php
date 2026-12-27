@@ -13,9 +13,12 @@ use Modules\Sirsoft\Ecommerce\Repositories\Contracts\ClaimPaymentRepositoryInter
 use Modules\Sirsoft\Ecommerce\Services\OrderProcessingService;
 use Modules\Sirsoft\Ecommerce\Support\ClaimPaymentCallback;
 use Modules\Sirsoft\Ecommerce\Support\ClaimPaymentRedirect;
+use Modules\Sirsoft\Ecommerce\Support\PersonalPaymentCallback;
+use Modules\Sirsoft\Ecommerce\Support\PersonalPaymentRedirect;
 use Plugins\G7plus\Paypal\Concerns\SerializesPaymentCallbacks;
 use Plugins\G7plus\Paypal\Http\Requests\ReturnCallbackRequest;
 use Plugins\G7plus\Paypal\Services\PaypalCheckoutService;
+use Plugins\G7plus\Paypal\Services\PaypalPersonalPaymentService;
 use Plugins\G7plus\Paypal\Support\CaptureOutcome;
 use Plugins\G7plus\Paypal\Support\ShopRedirectUrl;
 
@@ -52,6 +55,10 @@ class PaymentCallbackController
 
         if (ClaimPayment::isClaimPaymentNumber($orderNumber)) {
             return $this->returnClaimPayment($orderNumber, $token);
+        }
+
+        if (PaypalPersonalPaymentService::handles($orderNumber)) {
+            return $this->returnPersonalPayment($orderNumber, $token);
         }
 
         $order = $this->orderService->findByOrderNumber($orderNumber);
@@ -121,6 +128,18 @@ class PaymentCallbackController
             }
         }
 
+        // 개인결제 — 이 시도만 닫고 결제 링크 화면으로 돌려보낸다. 결제를 시작한 브라우저인지(복귀 표)는 이커머스가 확인한다.
+        if (PaypalPersonalPaymentService::handles($orderNumber)) {
+            $service = app(PaypalPersonalPaymentService::class);
+            $payment = $service->find($orderNumber);
+
+            if ($payment) {
+                $service->closeAttempt($orderNumber);
+
+                return redirect(ScreenUrl::toAbsolute(PersonalPaymentRedirect::cancelled($payment)));
+            }
+        }
+
         return redirect(ShopRedirectUrl::fail([
             'error' => 'USER_CANCEL',
             'message' => __('g7plus-paypal::messages.errors.USER_CANCEL'),
@@ -159,6 +178,42 @@ class PaymentCallbackController
             return redirect(ScreenUrl::toAbsolute($latest->isPaid()
                 ? ClaimPaymentRedirect::success($latest)
                 : ClaimPaymentRedirect::fail($latest, 'callback_locked')));
+        } finally {
+            $this->releaseOrderCallbackLock($lock);
+        }
+    }
+
+    /**
+     * 개인결제의 PayPal 승인 복귀를 처리합니다.
+     *
+     * 승인은 이커머스 `PersonalPaymentCallback::approveAndRedirect()` 에 맡긴다 — 그 안에서 `personal_payment.approve`
+     * 필터(PersonalPaymentListener)가 PayPal 대조·캡처를 한다. 클레임 추가결제와 같이 번호 단위로 직렬화한다.
+     *
+     * @param  string  $paymentNumber  개인결제 번호 (PP…)
+     * @param  string  $token  PayPal 주문 ID
+     * @return RedirectResponse 결제 링크 화면으로 리다이렉트
+     */
+    private function returnPersonalPayment(string $paymentNumber, string $token): RedirectResponse
+    {
+        $service = app(PaypalPersonalPaymentService::class);
+        $payment = $service->find($paymentNumber);
+
+        if (! $payment) {
+            return redirect(ShopRedirectUrl::fail(['error' => 'personal_payment_not_found']));
+        }
+
+        $lock = null;
+
+        try {
+            $lock = $this->acquireOrderCallbackLock($paymentNumber);
+
+            return PersonalPaymentCallback::approveAndRedirect($payment, ['token' => $token]);
+        } catch (LockTimeoutException) {
+            $latest = $service->find($paymentNumber) ?? $payment;
+
+            return redirect(ScreenUrl::toAbsolute($latest->status->isSettled()
+                ? PersonalPaymentRedirect::success($latest)
+                : PersonalPaymentRedirect::fail($latest, 'callback_locked')));
         } finally {
             $this->releaseOrderCallbackLock($lock);
         }

@@ -21,6 +21,7 @@ PayPal 표현(주 단위 10진 문자열)과 이커머스 표현(최소 화폐�
 브라우저 ─ requestPayment.ts ─▶ CheckoutController ─▶ PaypalCheckoutService::createCheckout ─▶ PaypalApiService::createOrder
 PayPal  ─ 302 ─▶ PaymentCallbackController@return ─▶ PaypalCheckoutService::captureAndRecord ─▶ captureOrder ─▶ OrderProcessingService::completePayment
 PayPal  ─ POST ─▶ WebhookController ─▶ verifyWebhookSignature ─▶ captureAndRecord / completeCaptureFromWebhook / recordPaymentFailure
+이커머스 ─ personal_payment.* 필터 ─▶ PersonalPaymentListener ─▶ PaypalPersonalPaymentService (개인결제, 이커머스 1.5.0~)
 이커머스 ─ payment.refund 필터 ─▶ PaymentRefundListener ─▶ PaypalApiService::refundCapture
 브라우저 ─ paymentCloseReport.ts ─▶ PaymentCloseReportController ─▶ RecordsPaymentFailure (소유자 확인 후)
 ```

@@ -90,6 +90,14 @@ PayPal 은 원화(KRW)를 결제 통화로 받지 않으므로, 원화 주문에
 `claim_payment.approve` 필터(`ClaimPaymentListener`) — 결제 건에 PayPal 주문 ID 칸이 없으므로 캡처 전에 PayPal 주문을
 조회해 custom_id(결제번호)·금액·통화를 대조한다. 클레임 결제에는 보류 상태가 없어 PENDING 캡처는 환불 후 실패다.
 환급은 `claim_payment.refund`(모듈이 준 멱등키를 PayPal-Request-Id 로), 승인 뒤 모듈 거절은 `claim_payment.void_approval`.
+
+**개인결제**(결제 링크, 번호 `PP…`, 2.5.0~, 이커머스 1.5.0 이상): `PaypalPersonalPaymentService::handles()` 로 갈라져
+`personal_payment.*` 필터(`PersonalPaymentListener`)를 탄다. 이커머스 1.4.x 에는 관련 클래스가 없으므로 이 서비스를 생성자에
+주입하지 말고 `handles()` 뒤에 `app()` 으로 꺼낸다. 결제 시작 권한은 결제 링크 토큰(`linkToken`)이다 — 번호는 짐작할 수 있다.
+보류 상태가 없어 PENDING 캡처는 환불 후 실패이고, 기록되지 않은 캡처의 완료 웹훅은 결제완료로 바꾸지 않고 환불한다.
+
+**주문서 밖의 결제 시작 실패**: 클레임·개인결제 화면에는 주문서 안내창이 없다 — `requestPayment.ts` 는 이때 문구를 담은 오류를
+던진다(이커머스 `claimPgDispatch` 계약). 안내창만 열면 화면이 「결제 진행 중」에 멈춘다.
 <!-- @intent END -->
 
 ## 4. 확장점
@@ -98,8 +106,8 @@ PayPal 은 원화(KRW)를 결제 통화로 받지 않으므로, 원화 주문에
 | 확장점 | 수 | 상세 |
 |---|---|---|
 | 발행 훅 | 4개 | [발행 훅](docs/extension-points.md#발행-훅) |
-| 구독 훅 | 11개 | [구독 훅](docs/extension-points.md#구독-훅) |
-| 훅 리스너 | 7개 | [훅 리스너](docs/extension-points.md#훅-리스너) |
+| 구독 훅 | 15개 | [구독 훅](docs/extension-points.md#구독-훅) |
+| 훅 리스너 | 8개 | [훅 리스너](docs/extension-points.md#훅-리스너) |
 | 레이아웃 확장 | 2개 | [레이아웃 확장](docs/extension-points.md#레이아웃-확장) |
 | 미들웨어 | 0개 | [미들웨어](docs/extension-points.md#미들웨어) |
 | 브로드캐스트 채널 | 0개 | [브로드캐스트 채널](docs/extension-points.md#브로드캐스트-채널) |
@@ -149,7 +157,7 @@ PayPal 호출이 일어나지 않습니다(예: 특정 국가 배송지 차단).
 <!-- @generated:test-commands START — ext:docgen 이 갱신. 이 블록 안은 직접 수정하지 않는다 -->
 | 종류 | 개수 | 위치 |
 |---|---|---|
-| PHPUnit | 14개 | `plugins/_bundled/g7plus-paypal/tests` |
+| PHPUnit | 15개 | `plugins/_bundled/g7plus-paypal/tests` |
 | Vitest | 3개 | `vitest.config.ts` |
 | Playwright | 0개 | — |
 | 시나리오 매니페스트 | 0개 | — |

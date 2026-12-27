@@ -12,6 +12,7 @@ use Modules\Sirsoft\Ecommerce\Services\OrderProcessingService;
 use Plugins\G7plus\Paypal\Concerns\RecordsPaymentFailure;
 use Plugins\G7plus\Paypal\Services\PaypalApiService;
 use Plugins\G7plus\Paypal\Services\PaypalCheckoutService;
+use Plugins\G7plus\Paypal\Services\PaypalPersonalPaymentService;
 use Plugins\G7plus\Paypal\Support\CaptureOutcome;
 
 /**
@@ -93,6 +94,11 @@ class WebhookController
             'resource_id' => $resource['id'] ?? null,
         ]);
 
+        $personalNumber = (string) ($resource['custom_id'] ?? $resource['purchase_units'][0]['custom_id'] ?? '');
+        if (PaypalPersonalPaymentService::handles($personalNumber)) {
+            return $this->handlePersonalPayment($personalNumber, $type, $resource);
+        }
+
         $outcome = match ($type) {
             'CHECKOUT.ORDER.APPROVED' => $this->onOrderApproved($resource),
             'PAYMENT.CAPTURE.COMPLETED' => $this->onCaptureCompleted($resource),
@@ -117,6 +123,35 @@ class WebhookController
         };
 
         return response()->json(['status' => $status], 200);
+    }
+
+    /**
+     * 개인결제(PP 번호) 이벤트를 처리합니다.
+     *
+     * 승인 이벤트는 받아도 캡처하지 않는다 — 복귀하지 않은 구매자에게서는 돈이 빠지지 않고, 링크에서 다시 결제하면 된다.
+     *
+     * @param  string  $number  개인결제 번호
+     * @param  string  $type  이벤트 종류
+     * @param  array<string, mixed>  $resource  이벤트 객체
+     * @return JsonResponse 처리 결과 (다시 받아야 하면 503)
+     */
+    private function handlePersonalPayment(string $number, string $type, array $resource): JsonResponse
+    {
+        if ($type === 'PAYMENT.CAPTURE.COMPLETED') {
+            $status = app(PaypalPersonalPaymentService::class)->handleCaptureCompleted($number, (string) ($resource['id'] ?? ''));
+
+            return response()->json(['status' => $status ?? 'retry'], $status === null ? 503 : 200);
+        }
+
+        if ($type === 'PAYMENT.CAPTURE.REVERSED') {
+            Log::critical('PayPal: capture reversed (chargeback)', [
+                'payment_number' => $number,
+                'resource_id' => $resource['id'] ?? null,
+                'amount' => $resource['amount'] ?? null,
+            ]);
+        }
+
+        return response()->json(['status' => 'ignored'], 200);
     }
 
     /**

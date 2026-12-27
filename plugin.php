@@ -160,6 +160,7 @@ class Plugin extends AbstractPlugin
             Listeners\RestrictPaymentMethodsForCurrencyListener::class,
             Listeners\PaymentRefundListener::class,
             Listeners\ClaimPaymentListener::class,
+            Listeners\PersonalPaymentListener::class,
             Listeners\ValidateSettingsListener::class,
             Listeners\ProvideNecessaryStorageKeysListener::class,
         ];

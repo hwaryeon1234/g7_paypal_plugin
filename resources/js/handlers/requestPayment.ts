@@ -40,6 +40,10 @@ interface PgPaymentData {
     currency?: string;
     /** 클레임 추가결제(CP 채번)에만 실린다 — 이때 order_number 는 결제번호다 */
     claim_payment_number?: string;
+    /** 개인결제(PP 채번)면 'personal_payment' — 이때 order_number 는 개인결제 번호다 */
+    payment_context?: string;
+    /** 개인결제에만 실린다 — `/modules/sirsoft-ecommerce/personal-payments/{링크 토큰}/window-closed` */
+    close_report_url?: string;
 }
 
 interface RequestPaymentParams {
@@ -120,6 +124,45 @@ function showError(message: string): void {
 }
 
 /**
+ * 주문서 밖(교환·반품 신청서, 개인결제 링크)에서 시작한 결제인지 판정합니다.
+ *
+ * 두 화면에는 주문서용 안내창이 없다. 이커머스는 결제창을 열기 전의 실패를 **던진 오류의 문구**로 받아 화면에 보여 준다.
+ * 안내창만 열고 정상 종료하면 [결제하기]가 진행 중 표시에서 풀리지 않는다.
+ *
+ * @param data 결제 데이터
+ * @returns 주문서 밖의 결제면 true
+ */
+function isOutsideCheckout(data?: PgPaymentData): boolean {
+    return data?.payment_context === 'personal_payment' || !!data?.claim_payment_number;
+}
+
+/**
+ * 결제 시작 실패를 화면에 맞는 방법으로 알립니다.
+ *
+ * @param message 안내 문구
+ * @param data 결제 데이터
+ */
+function fail(message: string, data?: PgPaymentData): void {
+    if (isOutsideCheckout(data)) {
+        throw new Error(message);
+    }
+
+    showError(message);
+}
+
+/**
+ * 개인결제 링크 토큰을 닫힘 보고 주소에서 꺼냅니다. 서버는 이 토큰으로 결제 권한을 확인합니다.
+ *
+ * @param data 결제 데이터
+ * @returns 토큰 (없으면 빈 문자열)
+ */
+export function personalPaymentToken(data: PgPaymentData): string {
+    const match = /\/personal-payments\/([^/?#]+)\/window-closed$/.exec(data.close_report_url ?? '');
+
+    return match ? decodeURIComponent(match[1]) : '';
+}
+
+/**
  * 브라우저를 다른 주소로 보냅니다. (테스트에서 대체할 수 있게 분리)
  */
 export const browserNavigation = {
@@ -151,41 +194,50 @@ export async function requestPaymentHandler(action: any, _context?: any): Promis
 
     if (typeof G7Core?.api?.post !== 'function') {
         console.error(`[${PLUGIN_IDENTIFIER}] G7Core.api is not available`);
-        showError(t('payment.error.start_failed', 'Could not start PayPal checkout. Please try again.'));
+        fail(t('payment.error.start_failed', 'Could not start PayPal checkout. Please try again.'), pgPaymentData);
 
         return;
     }
 
+    let approveUrl: string;
+
     try {
         const ownershipHeaders = buildGuestOwnershipHeaders();
-        const body = { orderId: pgPaymentData.order_number };
+        const body: Record<string, string> = { orderId: pgPaymentData.order_number };
+
+        if (pgPaymentData.payment_context === 'personal_payment') {
+            body.linkToken = personalPaymentToken(pgPaymentData);
+        }
+
         const response = Object.keys(ownershipHeaders).length > 0
             ? await G7Core.api.post(CHECKOUT_PATH, body, { headers: ownershipHeaders })
             : await G7Core.api.post(CHECKOUT_PATH, body);
 
         if (response?.success === false) {
-            showError(extractErrorMessage({ data: response }));
+            fail(extractErrorMessage({ data: response }), pgPaymentData);
 
             return;
         }
 
-        const approveUrl = response?.data?.approve_url;
-
-        if (!isTrustedApproveUrl(approveUrl)) {
-            console.error(`[${PLUGIN_IDENTIFIER}] untrusted or missing approval URL`, approveUrl);
-            showError(t('payment.error.untrusted_url', 'The PayPal address is not valid. The payment was not started.'));
-
-            return;
-        }
-
-        // 주문 결제만 취소 보고 대상이다. 클레임 추가결제는 취소해도 결제 대기로 남고, 서버가 신청서 상세로 돌려보낸다.
-        if (!pgPaymentData.claim_payment_number) {
-            rememberPendingClose({ orderId: pgPaymentData.order_number, amount: pgPaymentData.amount });
-        }
-
-        browserNavigation.go(approveUrl);
+        approveUrl = response?.data?.approve_url;
     } catch (error: any) {
         console.error(`[${PLUGIN_IDENTIFIER}] requestPayment error`, error);
-        showError(extractErrorMessage(error));
+        fail(extractErrorMessage(error), pgPaymentData);
+
+        return;
     }
+
+    if (!isTrustedApproveUrl(approveUrl)) {
+        console.error(`[${PLUGIN_IDENTIFIER}] untrusted or missing approval URL`, approveUrl);
+        fail(t('payment.error.untrusted_url', 'The PayPal address is not valid. The payment was not started.'), pgPaymentData);
+
+        return;
+    }
+
+    // 주문 결제만 취소 보고 대상이다. 클레임 추가결제·개인결제는 취소해도 결제 대기로 남고, 서버가 원래 화면으로 돌려보낸다.
+    if (!isOutsideCheckout(pgPaymentData)) {
+        rememberPendingClose({ orderId: pgPaymentData.order_number, amount: pgPaymentData.amount });
+    }
+
+    browserNavigation.go(approveUrl);
 }

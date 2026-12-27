@@ -59,7 +59,7 @@ _등록하는 메뉴가 없습니다._
 <!-- @generated:routes END -->
 
 <!-- @intent START -->
-`/payment/return`·`/payment/cancel`·`/webhook` 은 인증이 없는 외부 진입점입니다 — 앞의 둘은 token 대조, 웹훅은 서명 검증이 유일한 신뢰 근거입니다. `/payment/checkout`·`/payment/close-report` 는 `optional.sanctum` + 주문 소유자 확인을 거칩니다.
+`/payment/return`·`/payment/cancel`·`/webhook` 은 인증이 없는 외부 진입점입니다 — 앞의 둘은 token 대조, 웹훅은 서명 검증이 유일한 신뢰 근거입니다. `/payment/checkout`·`/payment/close-report` 는 `optional.sanctum` + 주문 소유자 확인을 거칩니다(개인결제는 결제 링크 토큰 대조).
 <!-- @intent END -->
 
 ## 의존 관계
